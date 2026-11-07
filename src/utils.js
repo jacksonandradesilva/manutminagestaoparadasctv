@@ -52,6 +52,29 @@ export function buildTimestampFromTime(timeValue, reference = new Date(), isEnd 
   return date.toISOString();
 }
 
+// Combina data (aaaa-mm-dd) e hora (HH:MM) locais; permite paradas que atravessam varios dias.
+export function buildTimestampFromDateAndTime(dateValue, timeValue) {
+  const minutes = parseTimeToMinutes(timeValue);
+  const match = String(dateValue || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (minutes === null || !match) {
+    return undefined;
+  }
+
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+export function toDateInputValue(isoValue) {
+  const ms = Date.parse(isoValue);
+  if (!Number.isFinite(ms)) {
+    return '';
+  }
+
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function getTimestampFromRecordDate(item, timeValue, isEnd = false) {
   const minutes = parseTimeToMinutes(timeValue);
   if (minutes === null) {
@@ -151,6 +174,17 @@ export function getDurationInMinutes(item, nowMs = Date.now()) {
   }
 
   return (24 * 60) - startMinutes + endMinutes;
+}
+
+export function getReleaseDateLabel(item, nowMs = Date.now()) {
+  const endMs = Date.parse(item.fimTimestamp);
+  if (!Number.isFinite(endMs) || getDurationInMinutes(item, nowMs) <= 24 * 60) {
+    return '';
+  }
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric'
+  }).format(new Date(endMs));
 }
 
 export function formatElapsed(ms) {
