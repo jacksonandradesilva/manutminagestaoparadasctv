@@ -28,7 +28,7 @@ import {
   writeAuditLog
 } from './store';
 // Importações de componentes de página
-import { buildTimestampFromTime, formatDateOnly, formatDateTime, formatElapsed, formatMinutes, getDurationInMinutes, getOngoingDurationMilliseconds, parseTimeToMinutes } from './utils';
+import { buildTimestampFromDateAndTime, getReleaseDateLabel, toDateInputValue, buildTimestampFromTime, formatDateOnly, formatDateTime, formatElapsed, formatMinutes, getDurationInMinutes, getOngoingDurationMilliseconds, parseTimeToMinutes } from './utils';
 // Importações de estilos
 const DowntimeTimelineChart = lazy(() => import('./DowntimeTimelineChart'));
 const MaintenanceMetricsDashboard = lazy(() => import('./MaintenanceMetricsDashboard'));
@@ -923,7 +923,9 @@ function DashboardPage({ pagePermissions }) {
     causa: '',
     supervisor: '',
     horaInicio: '',
-    horaFim: ''
+    dataInicio: '',
+    horaFim: '',
+    dataFim: ''
   });
 
   const supervisores = useMemo(() => {
@@ -1022,7 +1024,9 @@ function DashboardPage({ pagePermissions }) {
       causa: '',
       supervisor: '',
       horaInicio: '',
-      horaFim: ''
+      dataInicio: '',
+      horaFim: '',
+      dataFim: ''
     });
     setEditandoIndex(null);
   }
@@ -1046,14 +1050,24 @@ function DashboardPage({ pagePermissions }) {
     const inicioAlterado = Boolean(
       equipamentoAtual && formData.horaInicio !== (equipamentoAtual.horaInicio || '')
     );
-    const inicioTimestamp = equipamentoAtual && !inicioAlterado && equipamentoAtual.inicioTimestamp
-      ? equipamentoAtual.inicioTimestamp
-      : buildTimestampFromTime(formData.horaInicio, agora, false) || agora.toISOString();
+    const inicioPorData = buildTimestampFromDateAndTime(formData.dataInicio, formData.horaInicio);
+    const inicioTimestamp = inicioPorData
+      || (equipamentoAtual && !inicioAlterado && equipamentoAtual.inicioTimestamp
+        ? equipamentoAtual.inicioTimestamp
+        : buildTimestampFromTime(formData.horaInicio, agora, false) || agora.toISOString());
+    const fimPorData = buildTimestampFromDateAndTime(formData.dataFim, formData.horaFim);
     const fimTimestamp = !formData.horaFim
       ? undefined
-      : equipamentoAtual?.fimTimestamp && formData.horaFim === (equipamentoAtual.horaFim || '')
-        ? equipamentoAtual.fimTimestamp
-        : buildTimestampFromTime(formData.horaFim, agora, true);
+      : fimPorData
+        ? fimPorData
+        : equipamentoAtual?.fimTimestamp && formData.horaFim === (equipamentoAtual.horaFim || '')
+          ? equipamentoAtual.fimTimestamp
+          : buildTimestampFromTime(formData.horaFim, agora, true);
+
+    if (fimTimestamp && Date.parse(fimTimestamp) < Date.parse(inicioTimestamp)) {
+      window.alert('A data/hora de fim nao pode ser anterior ao inicio.');
+      return;
+    }
 
     const equipamentoObj = {
       id: equipamentoAtual?.id ?? nextId,
@@ -1108,7 +1122,9 @@ function DashboardPage({ pagePermissions }) {
       causa: equip.causa || '',
       supervisor: equip.supervisor || '',
       horaInicio: equip.horaInicio || '',
-      horaFim: equip.horaFim || ''
+      dataInicio: toDateInputValue(equip.inicioTimestamp),
+      horaFim: equip.horaFim || '',
+      dataFim: toDateInputValue(equip.fimTimestamp)
     });
   }
 
@@ -1314,12 +1330,32 @@ function DashboardPage({ pagePermissions }) {
         </div>
 
         <div className="form-field">
+          <label htmlFor="dataInicio">Data Inicio:</label>
+          <input
+            id="dataInicio"
+            type="date"
+            value={formData.dataInicio}
+            onChange={(event) => setFormData({ ...formData, dataInicio: event.target.value })}
+          />
+        </div>
+
+        <div className="form-field">
           <label htmlFor="horaFim">Horario Fim:</label>
           <input
             id="horaFim"
             type="time"
             value={formData.horaFim}
             onChange={(event) => setFormData({ ...formData, horaFim: event.target.value })}
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="dataFim">Data Fim:</label>
+          <input
+            id="dataFim"
+            type="date"
+            value={formData.dataFim}
+            onChange={(event) => setFormData({ ...formData, dataFim: event.target.value })}
           />
         </div>
 
@@ -1506,7 +1542,9 @@ function HistoricoPage({ pagePermissions }) {
       causa: '',
       supervisor: '',
       horaInicio: '',
+      dataInicio: '',
       horaFim: '',
+      dataFim: '',
       dataHoraRegistro: '',
       acao: 'corretiva'
     });
@@ -1527,7 +1565,9 @@ function HistoricoPage({ pagePermissions }) {
       causa: item.causa || '',
       supervisor: item.supervisor || '',
       horaInicio: item.horaInicio || '',
+      dataInicio: toDateInputValue(item.inicioTimestamp),
       horaFim: item.horaFim || '',
+      dataFim: toDateInputValue(item.fimTimestamp),
       dataHoraRegistro: getRecordDateDisplay(item.dataHoraRegistro),
       acao: ['corretiva', 'preventiva', 'preditiva', 'programada'].includes(item.acao) ? item.acao : 'corretiva'
     });
@@ -1566,6 +1606,7 @@ function HistoricoPage({ pagePermissions }) {
       return;
     }
 
+    let erroPeriodo = false;
     const next = historicoParadas.map((item) => {
       if (item.idHistorico !== editId) {
         return item;
@@ -1573,7 +1614,8 @@ function HistoricoPage({ pagePermissions }) {
 
       const agora = new Date();
       const inicioAlterado = editData.horaInicio !== (item.horaInicio || '');
-      const fimAlterado = editData.horaFim !== (item.horaFim || '');
+      const fimAlterado = editData.horaFim !== (item.horaFim || '')
+        || editData.dataFim !== toDateInputValue(item.fimTimestamp);
       const dataAlterada = Boolean(dataHoraRegistroConvertida)
         && formatDateOnly(dataHoraRegistroConvertida) !== getRecordDateDisplay(item.dataHoraRegistro);
 
@@ -1595,22 +1637,33 @@ function HistoricoPage({ pagePermissions }) {
       };
 
       const recalcular = dataAlterada || inicioAlterado || fimAlterado;
-      const inicioTimestamp = recalcular && dataHoraRegistroConvertida
-        ? buildFromDate(editData.horaInicio, false)
-        : inicioAlterado
-          ? buildTimestampFromTime(editData.horaInicio, agora, false)
-          : item.inicioTimestamp;
+      const inicioPorData = buildTimestampFromDateAndTime(editData.dataInicio, editData.horaInicio);
+      const fimPorData = buildTimestampFromDateAndTime(editData.dataFim, editData.horaFim);
+      const inicioTimestamp = inicioPorData
+        || (recalcular && dataHoraRegistroConvertida
+          ? buildFromDate(editData.horaInicio, false)
+          : inicioAlterado
+            ? buildTimestampFromTime(editData.horaInicio, agora, false)
+            : item.inicioTimestamp);
       const fimTimestamp = !editData.horaFim
         ? undefined
-        : recalcular && dataHoraRegistroConvertida
-          ? buildFromDate(editData.horaFim, true)
-          : fimAlterado || !item.fimTimestamp
-            ? buildTimestampFromTime(editData.horaFim, agora, true)
-            : item.fimTimestamp;
+        : fimPorData
+          ? fimPorData
+          : recalcular && dataHoraRegistroConvertida
+            ? buildFromDate(editData.horaFim, true)
+            : fimAlterado || !item.fimTimestamp
+              ? buildTimestampFromTime(editData.horaFim, agora, true)
+              : item.fimTimestamp;
 
+      if (fimTimestamp && inicioTimestamp && Date.parse(fimTimestamp) < Date.parse(inicioTimestamp)) {
+        erroPeriodo = true;
+        return item;
+      }
+
+      const { dataInicio: _dataInicio, dataFim: _dataFim, ...camposEdicao } = editData;
       const atualizado = {
         ...item,
-        ...editData,
+        ...camposEdicao,
         inicioTimestamp,
         fimTimestamp,
         nome: editData.nome.trim(),
@@ -1626,6 +1679,11 @@ function HistoricoPage({ pagePermissions }) {
         duracaoMinutos: atualizado.horaFim ? getDurationInMinutes(atualizado, Date.now()) : undefined
       };
     });
+
+    if (erroPeriodo) {
+      window.alert('A data/hora de fim nao pode ser anterior ao inicio.');
+      return;
+    }
 
     setHistoricoParadas(next);
     await saveHistoricoParadas(next);
@@ -1709,11 +1767,27 @@ function HistoricoPage({ pagePermissions }) {
             />
           </div>
           <div className="form-field">
+            <label>Data Inicio (real)</label>
+            <input
+              type="date"
+              value={editData.dataInicio}
+              onChange={(event) => setEditData({ ...editData, dataInicio: event.target.value })}
+            />
+          </div>
+          <div className="form-field">
             <label>Fim</label>
             <input
               type="time"
               value={editData.horaFim}
               onChange={(event) => setEditData({ ...editData, horaFim: event.target.value })}
+            />
+          </div>
+          <div className="form-field">
+            <label>Data Fim (real)</label>
+            <input
+              type="date"
+              value={editData.dataFim}
+              onChange={(event) => setEditData({ ...editData, dataFim: event.target.value })}
             />
           </div>
           <div className="form-field">
@@ -1825,6 +1899,7 @@ function HistoricoPage({ pagePermissions }) {
                   {duracaoEmAndamento !== null
                     ? formatElapsed(duracaoEmAndamento)
                     : formatMinutes(getDurationInMinutes(item, agoraMs))}
+                  {getReleaseDateLabel(item, agoraMs) && <small style={{ display: 'block', color: '#d32f2f', fontWeight: 600 }}>Liberação: {getReleaseDateLabel(item, agoraMs)}</small>}
                 </td>
                 <td data-label="Data da Parada">{getRecordDateDisplay(item.dataHoraRegistro) || '-'}</td>
                 <td data-label="Acoes">
@@ -2171,6 +2246,7 @@ function HistoricoDatasPage() {
               <td data-label="Fim">{item.horaFim || 'Em Andamento'}</td>
               <td className={`duration-cell${String(item.horaFim || '').trim() ? '' : ' duration-pending'}`} data-label="Duração">
                 {formatMinutes(getDurationInMinutes(item, agoraMs))}
+                {getReleaseDateLabel(item, agoraMs) && <small style={{ display: 'block', color: '#d32f2f', fontWeight: 600 }}>Liberação: {getReleaseDateLabel(item, agoraMs)}</small>}
               </td>
               <td data-label="Data da Parada">{getRecordDateDisplay(item.dataHoraRegistro) || '-'}</td>
             </tr>
@@ -2316,7 +2392,7 @@ function DashboardTurnosPage() {
               <td data-label="Turma">{item.turma || '-'}</td>
               <td data-label="Inicio">{item.horaInicio || '-'}</td>
               <td data-label="Fim">{item.horaFim || '-'}</td>
-              <td data-label="Duracao">{formatMinutes(getDurationInMinutes(item, agoraMs))}</td>
+              <td data-label="Duracao">{formatMinutes(getDurationInMinutes(item, agoraMs))}{getReleaseDateLabel(item, agoraMs) && <small style={{ display: 'block', color: '#d32f2f', fontWeight: 600 }}>Liberação: {getReleaseDateLabel(item, agoraMs)}</small>}</td>
               <td data-label="Registro">{item.dataHoraRegistro || '-'}</td>
             </tr>
           ))}
@@ -2555,7 +2631,7 @@ function RelatorioPorTurnoPage() {
               <td data-label="Equipe de Manutencao">{item.causa || '-'}</td>
               <td data-label="Inicio">{item.horaInicio || '-'}</td>
               <td data-label="Fim">{item.horaFim || '-'}</td>
-              <td data-label="Duracao">{formatMinutes(getDurationInMinutes(item, agoraMs))}</td>
+              <td data-label="Duracao">{formatMinutes(getDurationInMinutes(item, agoraMs))}{getReleaseDateLabel(item, agoraMs) && <small style={{ display: 'block', color: '#d32f2f', fontWeight: 600 }}>Liberação: {getReleaseDateLabel(item, agoraMs)}</small>}</td>
               <td data-label="Cadastro">{item.dataHoraCadastro || item.dataHoraRegistro || '-'}</td>
             </tr>
           ))}
