@@ -27,7 +27,8 @@ export const PAGE_ACCESS_KEYS = [
   'lubrificadores-excluir',
   'gestao-lubrificacao',
   'gestao-lubrificacao-editar',
-  'gestao-lubrificacao-excluir'
+  'gestao-lubrificacao-excluir',
+  'gestao-lubrificacao-graficos'
 ];
 
 function sanitizeAllowedPages(allowedPages) {
