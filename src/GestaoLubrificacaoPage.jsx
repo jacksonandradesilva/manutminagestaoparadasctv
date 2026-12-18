@@ -197,6 +197,9 @@ export default function GestaoLubrificacaoPage({ pagePermissions = {} }) {
 
       <div className="page-actions">
         <NavLink to="/" end className="btn-link">Voltar ao painel</NavLink>
+        {pagePermissions['gestao-lubrificacao-graficos'] && (
+          <NavLink to="/gestao-lubrificacao-graficos" className="btn-link">Graficos Mensais</NavLink>
+        )}
       </div>
 
       <div className="filter-bar date-filter-bar">
