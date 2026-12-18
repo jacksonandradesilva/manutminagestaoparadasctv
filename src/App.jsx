@@ -35,6 +35,7 @@ const MaintenanceMetricsDashboard = lazy(() => import('./MaintenanceMetricsDashb
 const MonthlySupervisorComparisonPage = lazy(() => import('./MonthlySupervisorComparisonPage'));
 const LubrificadoresPage = lazy(() => import('./LubrificadoresPage'));
 const GestaoLubrificacaoPage = lazy(() => import('./GestaoLubrificacaoPage'));
+const GestaoLubrificacaoGraficosPage = lazy(() => import('./GestaoLubrificacaoGraficosPage'));
 const ExportacaoDadosPage = lazy(() => import('./ExportacaoDadosPage'));
 const TURNOS = ['A', 'B', 'C', 'D'];
 const PAGE_ACCESS_OPTIONS = [
@@ -57,7 +58,8 @@ const PAGE_ACCESS_OPTIONS = [
   { key: 'lubrificadores-excluir', label: 'Excluir registros do controle de lubrificadores', path: '/lubrificadores' },
   { key: 'gestao-lubrificacao', label: 'Gestao de Lubrificacao', path: '/gestao-lubrificacao' },
   { key: 'gestao-lubrificacao-editar', label: 'Editar registros da gestao de lubrificacao', path: '/gestao-lubrificacao' },
-  { key: 'gestao-lubrificacao-excluir', label: 'Excluir registros da gestao de lubrificacao', path: '/gestao-lubrificacao' }
+  { key: 'gestao-lubrificacao-excluir', label: 'Excluir registros da gestao de lubrificacao', path: '/gestao-lubrificacao' },
+  { key: 'gestao-lubrificacao-graficos', label: 'Graficos Mensais de Lubrificacao', path: '/gestao-lubrificacao-graficos' }
 ];
 
 function normalizeAllowedPages(pages) {
@@ -1158,6 +1160,7 @@ function DashboardPage({ pagePermissions }) {
         {pagePermissions.historico && <LinkButton to="/historico">Gestao de Parada da Manutencao</LinkButton>}
         {pagePermissions.lubrificadores && <LinkButton to="/lubrificadores">Controle de Lubrificadores</LinkButton>}
         {pagePermissions['gestao-lubrificacao'] && <LinkButton to="/gestao-lubrificacao">Gestao de Lubrificacao</LinkButton>}
+        {pagePermissions['gestao-lubrificacao-graficos'] && <LinkButton to="/gestao-lubrificacao-graficos">Graficos Mensais de Lubrificacao</LinkButton>}
         {pagePermissions['indicadores-manutencao'] && <LinkButton to="/indicadores-manutencao">Indicadores MTTR / MTBF</LinkButton>}
         {pagePermissions['relatorio-turnos'] && <LinkButton to="/relatorio-turnos">Relatorio por Turno</LinkButton>}
         {pagePermissions['historico-opcoes'] && <LinkButton to="/historico-opcoes">Historico por Opcao</LinkButton>}
@@ -3204,6 +3207,14 @@ export default function App() {
           element={renderProtectedPage('gestao-lubrificacao', (
             <Suspense fallback={<main className="page-shell"><p>Carregando...</p></main>}>
               <GestaoLubrificacaoPage pagePermissions={pagePermissions} />
+            </Suspense>
+          ))}
+        />
+        <Route
+          path="/gestao-lubrificacao-graficos"
+          element={renderProtectedPage('gestao-lubrificacao-graficos', (
+            <Suspense fallback={<main className="page-shell"><p>Carregando graficos...</p></main>}>
+              <GestaoLubrificacaoGraficosPage pagePermissions={pagePermissions} />
             </Suspense>
           ))}
         />
